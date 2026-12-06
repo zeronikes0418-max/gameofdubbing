@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>더빙 나이트</title>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+:root{--bg:#14121f;--panel:#25213b;--ink:#f6f0e4;--sub:#a49dc2;--hot:#ff4d5e;--sun:#ffc93c;--mint:#58e0ae}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Gowun Dodum","Noto Sans KR",system-ui,sans-serif;
+ padding:env(safe-area-inset-top,0) 14px env(safe-area-inset-bottom,0);max-width:560px;margin:0 auto;min-height:100vh}
+h1{font-size:2.3rem;letter-spacing:-.04em;margin:26px 0 4px;color:var(--sun);text-shadow:3px 3px 0 var(--hot);transform:rotate(-2deg)}
+h2{font-size:1.1rem;margin:18px 0 6px}
+p.s{color:var(--sub);font-size:.88rem}
+.scr{display:none;padding:10px 0 30px}.scr.on{display:block}
+button{font:inherit;border:0;border-radius:12px;padding:12px 16px;background:var(--sun);color:#25210f;font-weight:700;cursor:pointer;width:100%;margin-top:8px}
+button.alt{background:var(--panel);color:var(--ink)}button.hot{background:var(--hot);color:#fff}
+button.sm{width:auto;padding:8px 12px;margin:0}
+button:active{transform:scale(.97)}button:disabled{opacity:.4}
+input[type=text],input:not([type]),select{font:inherit;background:var(--panel);color:var(--ink);border:2px solid transparent;border-radius:10px;padding:10px;width:100%}
+input:focus,select:focus{outline:none;border-color:var(--sun)}
+.sep{height:1px;background:var(--panel);margin:20px 0}
+.code{font-size:2.8rem;font-weight:900;letter-spacing:.2em;color:var(--sun);text-align:center;margin:8px 0;user-select:all}
+.row{display:flex;gap:8px;align-items:center;margin-top:8px}
+.row>*{margin-top:0}
+.p{background:var(--panel);border-radius:10px;padding:10px 14px;margin-top:6px;display:flex;justify-content:space-between}
+.p i{font-style:normal;color:var(--sun)}
+.box{background:var(--panel);border-radius:14px;padding:12px;margin-top:10px}
+.line{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #342f55;font-size:.92rem}
+.line:last-child{border:0}
+video{width:100%;border-radius:14px;background:#000;display:block;max-height:46vh}
+.vwrap{position:relative}
+.cue{position:absolute;left:8px;right:8px;bottom:10px;padding:10px 12px;border-radius:12px;background:rgba(20,18,31,.82);font-weight:800;font-size:1.1rem;text-align:center;display:none}
+.cue.now{display:block;background:var(--hot);color:#fff}
+.cue.soon{display:block;color:var(--sun)}
+.big{position:absolute;inset:0;display:none;place-items:center;font-size:5rem;font-weight:900;color:var(--sun);background:rgba(0,0,0,.55);border-radius:14px}
+.speaker{position:absolute;left:10px;top:10px;background:rgba(20,18,31,.85);border-radius:99px;padding:6px 14px;font-weight:800;display:none}
+.pbar{height:6px;background:var(--panel);border-radius:6px;margin-top:8px;overflow:hidden}
+.pbar i{display:block;height:100%;width:0;background:var(--hot)}
+.wait{text-align:center;margin:40px 0;color:var(--sub)}
+.err{color:var(--hot);margin-top:10px;min-height:1.2em}
+.score{display:flex;justify-content:space-between;background:var(--panel);border-radius:12px;padding:12px 14px;margin-top:8px}
+.score.win{background:var(--sun);color:#25210f;font-weight:800}
+.seg{display:flex;gap:6px;margin-top:6px}.seg button{margin:0;background:var(--panel);color:var(--ink)}.seg button.sel{background:var(--mint);color:#0a281d}
+label.ck{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:.9rem}
+label.ck input{width:auto}
+</style>
+</head>
+<body>
+
+<div id="s-home" class="scr on">
+  <h1>더빙 나이트</h1>
+  <p class="s">소리를 뺀 영상에 각자 역할을 맡아 동시에 더빙하고, 완성본을 같이 보며 투표하는 게임.</p>
+  <h2>이름</h2>
+  <input id="name" maxlength="8" placeholder="이름">
+  <button id="mk">방 만들기</button>
+  <div class="sep"></div>
+  <input id="jc" maxlength="4" placeholder="방 코드" style="text-transform:uppercase;text-align:center;letter-spacing:.3em">
+  <button id="jn" class="alt">참가</button>
+  <div class="err" id="err"></div>
+</div>
+
+<div id="s-lobby" class="scr">
+  <p class="s">방 코드</p>
+  <div class="code" id="code"></div>
+  <div id="plist"></div>
+  <p class="wait" id="lwait" style="display:none">호스트가 클립을 준비하는 중</p>
+
+  <div id="host">
+    <h2>클립</h2>
+    <div class="seg" id="msrc"><button data-m="file" class="sel">파일</button><button data-m="url">영상 주소</button></div>
+    <div class="row" id="rfile"><input type="file" id="file" accept="video/*"></div>
+    <div class="row" id="rurl" style="display:none"><input id="url" placeholder="https://...mp4"><button class="sm" id="loadurl">불러오기</button></div>
+    <p class="s" style="margin-top:6px">90초 이하 권장. 파일은 참가자 전원에게 전송되므로 10MB 안팎이 적당함. 영상 주소는 직접 재생 가능한 mp4/webm 링크여야 함.</p>
+    <div id="editor" style="display:none">
+      <div class="vwrap" style="margin-top:10px"><video id="pv" controls playsinline muted></video></div>
+      <label class="ck"><input type="checkbox" id="keep">원본 소리 유지 (목소리 없는 음악 영상일 때만)</label>
+
+      <h2>등장인물</h2>
+      <div id="chars"></div>
+      <button class="alt" id="addch">인물 추가</button>
+
+      <h2>대사 구간</h2>
+      <div class="box">
+        <div class="row"><select id="lch"></select></div>
+        <div class="row">
+          <button class="alt sm" id="setS">시작 지정</button><span id="vs">-</span>
+          <button class="alt sm" id="setE">끝 지정</button><span id="ve">-</span>
+        </div>
+        <div class="row"><input id="ltxt" placeholder="대사 (선택)"></div>
+        <button id="addl">구간 추가</button>
+      </div>
+      <div class="box" id="lines"></div>
+
+      <h2>캐스팅</h2>
+      <div class="box" id="cast"></div>
+      <button class="hot" id="start" disabled>촬영 시작</button>
+      <p class="err" id="herr"></p>
+    </div>
+  </div>
+</div>
+
+<div id="s-load" class="scr"><p class="wait" id="ltxt2">영상 받는 중</p><div class="pbar"><i id="lprog"></i></div></div>
+
+<div id="s-rec" class="scr">
+  <div class="vwrap" id="recbox"></div>
+  <div class="pbar"><i id="rprog"></i></div>
+  <p class="s" id="rinfo" style="margin-top:8px"></p>
+</div>
+
+<div id="s-wait" class="scr"><p class="wait" id="wtxt"></p></div>
+
+<div id="s-prem" class="scr">
+  <div class="vwrap" id="prembox"></div>
+  <p class="wait" id="ptxt">상영 준비 중</p>
+</div>
+
+<div id="s-vote" class="scr">
+  <h2>베스트 연기 투표</h2>
+  <p class="s">자기 자신은 뽑을 수 없음.</p>
+  <div id="vlist"></div>
+  <p class="wait" id="vwait" style="display:none">다른 사람 기다리는 중</p>
+</div>
+
+<div id="s-end" class="scr">
+  <h1>결과</h1>
+  <div id="rank"></div>
+  <button id="next" style="display:none">다음 클립</button>
+  <p class="wait" id="nwait" style="display:none">호스트가 넘기길 기다리는 중</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const OFFSET=0.12; // 마이크 지연 보정(초)
+function show(id){document.querySelectorAll('.scr').forEach(s=>s.classList.remove('on'));$(id).classList.add('on');scrollTo(0,0)}
+const toAB=x=>x instanceof ArrayBuffer?x:new Uint8Array(x).buffer.slice(0);
+const fmt=t=>t==null?'-':t.toFixed(1)+'s';
+function newCode(){const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<4;i++)s+=c[Math.random()*c.length|0];return s}
+
+let peer,hostConn,isHost=false,myId='host',myName='',stream,ctx;
+let conns={},roster=[],G={phase:'lobby'};
+let clip=null,cast=[],srcUrl=null,chunks=[],vsize=0,vmime='';
+let vmode='file',vfileObj=null,vurlStr='';
+let chars=['역할 1','역할 2'],lines=[],capS=null,capE=null;
+let myTake=null,bufs={},cueRaf=0,playRaf=0;
+
+/* ---------- 접속 ---------- */
+async function prep(){
+  myName=$('name').value.trim();
+  if(!myName){$('err').textContent='이름을 입력해야 함.';return false}
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}
+  catch(e){$('err').textContent='마이크 권한이 필요함. https 주소나 브라우저 설정에서 허용해야 함.';return false}
+  ctx=new (window.AudioContext||window.webkitAudioContext)();
+  $('err').textContent='';return true;
+}
+$('mk').onclick=async()=>{
+  if(!await prep())return;
+  isHost=true;const code=newCode();
+  peer=new Peer('dubnight-'+code);
+  peer.on('open',()=>{
+    roster=[{id:'host',name:myName}];myId='host';G={phase:'lobby'};
+    $('code').textContent=code;$('host').style.display='';$('lwait').style.display='none';
+    drawLobby();show('s-lobby');
+  });
+  peer.on('connection',c=>{
+    c.on('open',()=>{conns[c.peer]=c});
+    c.on('data',d=>hostRecv(c.peer,d));
+    c.on('close',()=>drop(c.peer));
+  });
+  peer.on('error',e=>{$('err').textContent='연결 오류: '+e.type});
+};
+$('jn').onclick=async()=>{
+  const code=$('jc').value.trim().toUpperCase();
+  if(code.length!==4){$('err').textContent='방 코드 4자리를 입력해야 함.';return}
+  if(!await prep())return;
+  peer=new Peer();
+  peer.on('open',id=>{
+    myId=id;
+    hostConn=peer.connect('dubnight-'+code,{reliable:true});
+    hostConn.on('open',()=>hostConn.send({t:'join',name:myName}));
+    hostConn.on('data',handle);
+    hostConn.on('close',()=>{alert('호스트와 연결이 끊김');location.reload()});
+  });
+  peer.on('error',e=>{$('err').textContent=e.type==='peer-unavailable'?'그런 방이 없음.':'연결 오류: '+e.type});
+};
+function send(m){isHost?hostRecv('host',m):hostConn.send(m)}
+function sendTo(id,m){if(id==='host')handle(m);else if(conns[id]&&conns[id].open)conns[id].send(m)}
+function toAll(m){roster.forEach(p=>sendTo(p.id,m))}
+const nameOf=id=>(roster.find(p=>p.id===id)||{name:'?'}).name;
+
+/* ---------- 호스트 수신 ---------- */
+function hostRecv(id,m){
+  if(m.t==='join'){
+    if(G.phase!=='lobby'||roster.length>=9){conns[id].send({t:'deny'});return}
+    roster.push({id,name:m.name});broadcastLobby();return;
+  }
+  if(m.t==='vready')G.ready[id]=1;
+  if(m.t==='take')G.takes[id]=m.none?null:{buf:m.buf,mime:m.mime};
+  if(m.t==='pready')G.pready[id]=1;
+  if(m.t==='vote')G.votes[id]=m.pid;
+  recheck();
+}
+function broadcastLobby(){toAll({t:'lobby',roster})}
+function drop(id){
+  delete conns[id];
+  const i=roster.findIndex(p=>p.id===id);if(i<0)return;
+  roster.splice(i,1);
+  if(G.phase==='lobby'){broadcastLobby();return}
+  if(roster.length<2){G={phase:'lobby'};broadcastLobby();return}
+  recheck();
+}
+const all=o=>roster.every(p=>o[p.id]!==undefined);
+function recheck(){
+  if(G.phase==='loading'&&all(G.ready)){G.phase='rec';toAll({t:'count'})}
+  else if(G.phase==='rec'&&all(G.takes)){
+    G.phase='prem';
+    const takes={};roster.forEach(p=>{if(G.takes[p.id])takes[p.id]=G.takes[p.id]});
+    toAll({t:'prem',takes,roster});
+  }
+  else if(G.phase==='prem'&&all(G.pready)){G.phase='play';toAll({t:'play'})}
+  else if(G.phase==='play'&&all(G.votes)){
+    G.phase='res';
+    const cnt={};Object.values(G.votes).forEach(v=>{if(v)cnt[v]=(cnt[v]||0)+1});
+    toAll({t:'res',rows:Object.keys(cnt).map(id=>({name:nameOf(id),v:cnt[id]})),
+      performers:roster.filter(p=>cast.includes(p.id)).map(p=>({name:p.name,v:cnt[p.id]||0}))});
+  }
+}
+
+/* ---------- 클라이언트 수신 ---------- */
+function handle(m){
+  if(m.t==='deny'){alert('들어갈 수 없는 방임');location.reload();return}
+  if(m.t==='lobby'){
+    roster=m.roster;
+    if(!isHost){
+      $('code').textContent=$('jc').value.trim().toUpperCase();
+      $('host').style.display='none';$('lwait').style.display='';
+    }
+    clean();drawLobby();show('s-lobby');
+  }
+  if(m.t==='load'){
+    clip=m.clip;cast=m.cast;roster=m.roster;
+    show('s-load');$('lprog').style.width='0';
+    if(isHost){return}
+    chunks=[];vsize=m.size||0;vmime=m.mime||'';
+    if(m.url){setSrc(m.url)}
+  }
+  if(m.t==='vchunk'){
+    chunks.push(toAB(m.buf));
+    const got=chunks.reduce((a,b)=>a+b.byteLength,0);
+    $('lprog').style.width=(vsize?got/vsize*100:0)+'%';
+  }
+  if(m.t==='vend'){setSrc(URL.createObjectURL(new Blob(chunks,{type:vmime})))}
+  if(m.t==='count')startRec();
+  if(m.t==='prem')startPrem(m);
+  if(m.t==='play')playPrem();
+  if(m.t==='res')showRes(m);
+}
+function setSrc(url){
+  srcUrl=url;
+  const v=document.createElement('video');v.preload='auto';v.src=url;
+  v.onloadedmetadata=()=>send({t:'vready'});
+  v.onerror=()=>{alert('영상을 불러오지 못함');location.reload()};
+}
+function clean(){cancelAnimationFrame(cueRaf);cancelAnimationFrame(playRaf);$('recbox').innerHTML='';$('prembox').innerHTML='';bufs={};myTake=null}
+
+/* ---------- 로비 / 에디터(호스트) ---------- */
+function drawLobby(){
+  $('plist').innerHTML='';
+  roster.forEach((p,i)=>{const d=document.createElement('div');d.className='p';d.innerHTML='<span></span><i></i>';
+    d.firstChild.textContent=p.name;d.lastChild.textContent=i===0?'호스트':'';$('plist').appendChild(d)});
+  if(isHost)drawEditor();
+}
+$('msrc').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  [...$('msrc').children].forEach(x=>x.classList.remove('sel'));b.classList.add('sel');vmode=b.dataset.m;
+  $('rfile').style.display=vmode==='file'?'':'none';$('rurl').style.display=vmode==='url'?'':'none'};
+$('file').onchange=()=>{
+  const f=$('file').files[0];if(!f)return;
+  vfileObj=f;loadPreview(URL.createObjectURL(f));
+};
+$('loadurl').onclick=()=>{
+  vurlStr=$('url').value.trim();if(!vurlStr)return;loadPreview(vurlStr);
+};
+function loadPreview(u){
+  srcUrl=u;const pv=$('pv');pv.src=u;
+  pv.onloadedmetadata=()=>{lines=[];capS=capE=null;cast=[];$('editor').style.display='';drawEditor()};
+  pv.onerror=()=>{$('herr').textContent='영상을 불러오지 못함.'};
+}
+function drawEditor(){
+  if(!$('editor')||$('editor').style.display==='none')return;
+  // 인물
+  $('chars').innerHTML='';
+  chars.forEach((c,i)=>{
+    const r=document.createElement('div');r.className='row';
+    const inp=document.createElement('input');inp.value=c;inp.maxLength=10;
+    inp.onchange=()=>{chars[i]=inp.value||('역할 '+(i+1));drawEditor()};
+    const del=document.createElement('button');del.className='alt sm';del.textContent='삭제';
+    del.onclick=()=>{if(chars.length<2)return;chars.splice(i,1);lines=lines.filter(l=>l.c!==i).map(l=>({...l,c:l.c>i?l.c-1:l.c}));cast.splice(i,1);drawEditor()};
+    r.append(inp,del);$('chars').appendChild(r);
+  });
+  $('addch').style.display=chars.length>=6?'none':'';
+  $('lch').innerHTML='';chars.forEach((c,i)=>{const o=document.createElement('option');o.value=i;o.textContent=c;$('lch').appendChild(o)});
+  $('vs').textContent=fmt(capS);$('ve').textContent=fmt(capE);
+  // 구간
+  $('lines').innerHTML='';
+  if(!lines.length)$('lines').innerHTML='<p class="s">아직 구간이 없음.</p>';
+  lines.slice().sort((a,b)=>a.s-b.s).forEach(l=>{
+    const r=document.createElement('div');r.className='line';
+    const t=document.createElement('span');t.textContent=chars[l.c]+'  '+l.s.toFixed(1)+'~'+l.e.toFixed(1)+'s  '+(l.txt||'');
+    const d=document.createElement('button');d.className='alt sm';d.textContent='삭제';d.onclick=()=>{lines.splice(lines.indexOf(l),1);drawEditor()};
+    r.append(t,d);$('lines').appendChild(r);
+  });
+  // 캐스팅
+  $('cast').innerHTML='';
+  chars.forEach((c,i)=>{
+    const r=document.createElement('div');r.className='line';
+    const t=document.createElement('span');t.textContent=c;
+    const s=document.createElement('select');s.style.width='55%';
+    const o0=document.createElement('option');o0.value='';o0.textContent='없음';s.appendChild(o0);
+    roster.forEach(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.name;s.appendChild(o)});
+    s.value=cast[i]&&roster.some(p=>p.id===cast[i])?cast[i]:'';
+    if(!cast[i]&&roster[i])s.value=roster[i].id;
+    cast[i]=s.value||null;
+    s.onchange=()=>{cast[i]=s.value||null;check()};
+    r.append(t,s);$('cast').appendChild(r);
+  });
+  check();
+}
+function check(){$('start').disabled=!(roster.length>=2&&lines.length&&cast.some(Boolean))}
+$('addch').onclick=()=>{chars.push('역할 '+(chars.length+1));drawEditor()};
+$('setS').onclick=()=>{capS=$('pv').currentTime;$('vs').textContent=fmt(capS)};
+$('setE').onclick=()=>{capE=$('pv').currentTime;$('ve').textContent=fmt(capE)};
+$('addl').onclick=()=>{
+  if(capS==null||capE==null||capE<=capS){$('herr').textContent='시작과 끝을 올바르게 지정해야 함.';return}
+  $('herr').textContent='';
+  lines.push({c:+$('lch').value,s:capS,e:capE,txt:$('ltxt').value.trim()});
+  capS=capE=null;$('ltxt').value='';drawEditor();
+};
+$('start').onclick=async()=>{
+  const pv=$('pv');const dur=pv.duration;
+  if(vmode==='file'&&vfileObj&&vfileObj.size>40*1024*1024){$('herr').textContent='파일이 너무 큼. 40MB 이하만 가능함.';return}
+  clip={chars:chars.slice(),lines:lines.map(l=>({...l})),keep:$('keep').checked,dur};
+  G={phase:'loading',ready:{host:1},takes:{},pready:{},votes:{}};
+  const base={t:'load',clip,cast:cast.slice(),roster};
+  if(vmode==='url'){toAll({...base,url:vurlStr})}
+  else{
+    toAll({...base,size:vfileObj.size,mime:vfileObj.type});
+    await sendFile(vfileObj);
+  }
+  recheck();
+};
+async function sendFile(f){
+  const CH=48*1024;
+  for(let o=0;o<f.size;o+=CH){
+    const buf=await f.slice(o,o+CH).arrayBuffer();
+    for(const p of roster){
+      if(p.id==='host')continue;const c=conns[p.id];if(!c)continue;
+      while(c.dataChannel&&c.dataChannel.bufferedAmount>1e6)await new Promise(r=>setTimeout(r,30));
+      c.send({t:'vchunk',buf});
+    }
+  }
+  roster.forEach(p=>{if(p.id!=='host')sendTo(p.id,{t:'vend'})});
+}
+
+/* ---------- 녹음 ---------- */
+function makeVideo(parent){
+  parent.innerHTML='';
+  const v=document.createElement('video');v.src=srcUrl;v.playsInline=true;v.muted=!clip.keep;v.volume=.6;
+  parent.appendChild(v);return v;
+}
+async function startRec(){
+  show('s-rec');
+  const box=$('recbox');const v=makeVideo(box);
+  const cue=document.createElement('div');cue.className='cue';box.appendChild(cue);
+  const big=document.createElement('div');big.className='big';box.appendChild(big);
+  const mine=clip.lines.filter(l=>cast[l.c]===myId);
+  $('rinfo').textContent=mine.length?'내 역할: '+[...new Set(mine.map(l=>clip.chars[l.c]))].join(', '):'관전 중';
+  await new Promise(r=>{if(v.readyState>=2)r();else v.onloadeddata=r});
+  big.style.display='grid';
+  for(const n of [3,2,1]){big.textContent=n;await new Promise(r=>setTimeout(r,900))}
+  big.style.display='none';
+  const chunksR=[];
+  const rec=new MediaRecorder(stream,{audioBitsPerSecond:32000});
+  rec.ondataavailable=e=>{if(e.data.size)chunksR.push(e.data)};
+  rec.onstop=async()=>{
+    cancelAnimationFrame(cueRaf);
+    $('wtxt').textContent='전송 중';show('s-wait');
+    if(!mine.length){send({t:'take',none:1});return}
+    const blob=new Blob(chunksR,{type:rec.mimeType||'audio/webm'});
+    send({t:'take',buf:await blob.arrayBuffer(),mime:blob.type});
+    $('wtxt').textContent='다른 사람 기다리는 중';
+  };
+  if(mine.length)rec.start();
+  v.currentTime=0;v.play();
+  const loop=()=>{
+    const t=v.currentTime;let cur=null,nxt=null;
+    mine.forEach(l=>{if(t>=l.s-.05&&t<=l.e)cur=l;else if(l.s>t&&(!nxt||l.s<nxt.s))nxt=l});
+    if(cur){cue.className='cue now';cue.textContent=clip.chars[cur.c]+(cur.txt?'  '+cur.txt:'  지금')}
+    else if(nxt&&nxt.s-t<2){cue.className='cue soon';cue.textContent='준비  '+clip.chars[nxt.c]+(nxt.txt?'  '+nxt.txt:'')}
+    else cue.className='cue';
+    $('rprog').style.width=(t/clip.dur*100)+'%';
+    if(v.ended||t>=clip.dur-.05){v.pause();if(rec.state==='recording')rec.stop();else if(!mine.length)rec.onstop();return}
+    cueRaf=requestAnimationFrame(loop);
+  };
+  loop();
+}
+
+/* ---------- 상영 ---------- */
+async function startPrem(m){
+  show('s-prem');roster=m.roster;bufs={};
+  const box=$('prembox');const v=makeVideo(box);v.id='pvid';
+  const sp=document.createElement('div');sp.className='speaker';box.appendChild(sp);
+  $('ptxt').style.display='';$('ptxt').textContent='상영 준비 중';
+  if(ctx.state==='suspended')await ctx.resume();
+  for(const id in m.takes){
+    try{bufs[id]=await ctx.decodeAudioData(toAB(m.takes[id].buf).slice(0))}catch(e){}
+  }
+  await new Promise(r=>{if(v.readyState>=2)r();else v.onloadeddata=r});
+  send({t:'pready'});
+}
+function playPrem(){
+  const v=$('pvid');const sp=box=>0;
+  $('ptxt').style.display='none';
+  const t0=ctx.currentTime+.15;
+  for(const id in bufs){
+    const src=ctx.createBufferSource();src.buffer=bufs[id];
+    const g=ctx.createGain();g.gain.setValueAtTime(0,t0);
+    clip.lines.filter(l=>cast[l.c]===id).forEach(l=>{
+      g.gain.setValueAtTime(1,t0+Math.max(0,l.s-.1));
+      g.gain.setValueAtTime(0,t0+l.e+.35);
+    });
+    src.connect(g);g.connect(ctx.destination);
+    src.start(t0,OFFSET);
+  }
+  v.currentTime=0;v.muted=!clip.keep;
+  setTimeout(()=>v.play(),150);
+  const spk=document.querySelector('#prembox .speaker');
+  const loop=()=>{
+    const t=v.currentTime;
+    const cur=clip.lines.find(l=>t>=l.s&&t<=l.e);
+    if(cur){spk.style.display='block';spk.textContent=nameOf(cast[cur.c])+'  '+clip.chars[cur.c]}
+    else spk.style.display='none';
+    if(v.ended||(t>=clip.dur-.05&&t>0)){setTimeout(startVote,600);return}
+    playRaf=requestAnimationFrame(loop);
+  };
+  setTimeout(loop,200);
+}
+function startVote(){
+  const perf=roster.filter(p=>cast.includes(p.id)&&p.id!==myId);
+  show('s-vote');$('vwait').style.display='none';
+  const box=$('vlist');box.innerHTML='';
+  if(!perf.length){send({t:'vote',pid:null});$('vwait').style.display='';return}
+  perf.forEach(p=>{
+    const b=document.createElement('button');b.className='alt';
+    b.textContent=p.name+'  ('+clip.chars.filter((c,i)=>cast[i]===p.id).join(', ')+')';
+    b.onclick=()=>{[...box.children].forEach(x=>x.disabled=true);b.style.background='var(--sun)';b.style.color='#25210f';
+      $('vwait').style.display='';send({t:'vote',pid:p.id})};
+    box.appendChild(b);
+  });
+}
+function showRes(m){
+  $('rank').innerHTML='';
+  const rows=m.performers.slice().sort((a,b)=>b.v-a.v);
+  const mx=rows.length?rows[0].v:0;
+  rows.forEach((r,i)=>{
+    const d=document.createElement('div');d.className='score'+(r.v===mx&&mx>0?' win':'');
+    d.innerHTML='<span></span><span></span>';d.children[0].textContent=(i+1)+'. '+r.name;d.children[1].textContent=r.v+'표';
+    $('rank').appendChild(d)});
+  $('next').style.display=isHost?'':'none';$('nwait').style.display=isHost?'none':'';
+  show('s-end');
+}
+$('next').onclick=()=>{G={phase:'lobby'};broadcastLobby()};
+</script>
+</body>
+</html>
